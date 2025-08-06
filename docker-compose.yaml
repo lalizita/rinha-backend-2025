@@ -1,0 +1,38 @@
+services:
+  payment_service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - payment-backend
+      - payment-processor
+    environment:
+      - DATABASE_URL=postgres://user:password@postgres:5432/payments?sslmode=disable
+      - DEFAULT_PROCESSOR_ENDPOINT=http://payment-processor-default:8080/payments
+      - FALLBACK_PROCESSOR_ENDPOINT=http://payment-processor-fallback:8080/payments
+
+  postgres:
+    image: postgres:latest
+    restart: always
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: payments
+    ports:
+      - "5432:5432"
+    healthcheck:                     # BEGIN:
+      test: ["CMD", "pg_isready"]    # Check if PostgreSQL is ready
+      interval: 10s                   # Check every 10 seconds
+      timeout: 5s                     # Timeout for each check
+      retries: 5                      # Retry 5 times before considering it unhealthy
+
+networks:
+  payment-backend:
+    driver: bridge
+  payment-processor:
+    external: true
